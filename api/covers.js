@@ -41,6 +41,17 @@ module.exports=async function(req,res){
   else if(artist||title)query=[artist?'artist:'+quote(artist):'',title?'release:'+quote(title):''].filter(Boolean).join(' AND ');
   else return res.status(400).json({error:'Ange artist, titel, streckkod eller katalognummer.'});
   if(q&&!/^\d{8,14}$/.test(q)){const words=q.replace(/[^\p{L}\p{N}\s-]/gu,' ').trim().split(/\s+/).filter(Boolean).slice(0,8);if(words.length)query=words.map(w=>'(artist:'+quote(w)+' OR release:'+quote(w)+' OR catno:'+quote(w)+')').join(' AND ')}
+  if(req.query.photo==='1'&&q&&!/^\d{8,14}$/.test(q)){
+   const words=[...new Set(q.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[])]
+    .filter(word=>word.length>1&&!/^(the|and|side|records|stereo|vinyl|rpm)$/.test(word)).slice(0,8);
+   if(words.length){
+    const terms=words.map(word=>{
+     const token=word.length>=4&&/\p{L}/u.test(word)?word+'~1':quote(word);
+     return '(artist:'+token+' OR release:'+token+')';
+    });
+    query='('+terms.join(' OR ')+') AND (format:vinyl OR format:shellac OR format:acetate)';
+   }
+  }
   const url=new URL('https://musicbrainz.org/ws/2/release/');url.searchParams.set('query',query);url.searchParams.set('fmt','json');url.searchParams.set('limit','50');
   const request=async query=>{url.searchParams.set('query',query);const r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Musikdatabasen svarade inte. Försök igen.');return r.json()};
   let d=await request(query);

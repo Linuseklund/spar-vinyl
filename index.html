@@ -446,20 +446,44 @@ async function readScanPhotos(photos,active,status){
 }
 const isPhysicalRecord=item=>/vinyl|shellac|acetate/i.test(item.format||'');
 const recordAlbumKey=item=>normalizeEditionText(item.artist)+' / '+normalizeEditionText(item.title);
+// Match neighboring OCR words even if one longer word has a single OCR error.
+function nearOcrWord(expected,actual){
+ if(expected===actual)return true;
+ if(expected.length<4||Math.abs(expected.length-actual.length)>1)return false;
+ let left=0,right=0,errors=0;
+ while(left<expected.length&&right<actual.length){
+  if(expected[left]===actual[right]){left++;right++;continue}
+  if(++errors>1)return false;
+  if(expected.length>=actual.length)left++;
+  if(actual.length>=expected.length)right++;
+ }
+ return errors+expected.length-left+actual.length-right<=1;
+}
+function ocrNameEvidence(value,words,joined){
+ const name=normalizeEditionText(value);
+ if(name.length<2)return 0;
+ if(joined.includes(' '+name+' '))return 2;
+ const tokens=name.split(' ');
+ for(let start=0;start+tokens.length<=words.length;start++){
+  const sample=words.slice(start,start+tokens.length);
+  const errors=tokens.filter((token,index)=>token!==sample[index]);
+  if(errors.length===1&&tokens.every((token,index)=>nearOcrWord(token,sample[index])))return 1;
+ }
+ return 0;
+}
+const normalizeBarcode=value=>String(value||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
 function rankPhotoMatches(items,allText,barcode){
- const words=' '+normalizeEditionText(allText)+' ';
- const allCodes=new Set([...allText.matchAll(/\b[A-Z]{2,8}[- ]?\d{2,7}(?:[- ]?[A-Z0-9]{1,3})?\b/gi)]
+ const words=normalizeEditionText(allText).split(' ');
+ const joined=' '+words.join(' ')+' ';
+ const codes=new Set([...allText.matchAll(/\b[A-Z]{1,8}[- ]?\d{2,7}(?:[- ]?[A-Z0-9]{1,3})?\b/gi)]
   .filter(match=>!/^(?:SIDE|RPM)/i.test(match[0])).map(match=>normalizeEditionCode(match[0])));
- const readable=value=>{
-  const normalized=normalizeEditionText(value);
-  return normalized.length>1&&words.includes(' '+normalized+' ');
- };
  return items.filter(isPhysicalRecord).map(item=>{
-  const catalog=String(item.catno||'').split(',').some(code=>allCodes.has(normalizeEditionCode(code)));
-  const barcodeMatch=Boolean(barcode&&normalizeEditionCode(item.barcode)===barcode);
-  const album=readable(item.artist)&&readable(item.title);
-  const year=Boolean(item.year&&words.includes(' '+item.year+' '));
-  const score=Number(barcodeMatch)*16+Number(catalog)*8+Number(album)*5+Number(year);
+  const catalog=String(item.catno||'').split(',').some(code=>codes.has(normalizeEditionCode(code)));
+  const barcodeMatch=Boolean(barcode&&normalizeBarcode(item.barcode)===normalizeBarcode(barcode));
+  const artist=ocrNameEvidence(item.artist,words,joined),title=ocrNameEvidence(item.title,words,joined);
+  const album=Boolean(artist&&title&&artist+title>=3&&normalizeEditionText(item.artist)!==normalizeEditionText(item.title));
+  const year=Boolean(item.year&&joined.includes(' '+item.year+' '));
+  const score=Number(barcodeMatch)*24+Number(catalog)*12+(album?artist+title+3:artist+title)+Number(year);
   return {item,score,strong:barcodeMatch||catalog||album,edition:barcodeMatch||catalog};
  }).sort((left,right)=>right.score-left.score);
 }
@@ -481,13 +505,15 @@ async function pickArchiveEdition(ranked,active){
  return sources.sort((left,right)=>coverage(right)-coverage(left))[0]||{item:first.item,estimated};
 }
 function photoSearchTerms(texts,barcode){
- const [first='',second='',...rest]=texts;
- const original=scanPhrases(first,second,rest.join('\n'));
- const headings=texts.flatMap(text=>{
-  const lines=usefulLines(text).slice(0,2);
-  return [lines.join(' '),...lines];
- });
- return [...new Set([barcode,...original.slice(0,4),...headings,...original].filter(Boolean))].slice(0,7);
+ const all=texts.join('\n');
+ const identifiers=[...all.matchAll(/\b(?:\d[ -]?){8,14}\b/g)]
+  .map(match=>validBarcode(match[0])).filter(Boolean);
+ const catalog=[...all.matchAll(/\b[A-Z]{1,8}[- ]?\d{2,7}(?:[- ]?[A-Z0-9]{1,3})?\b/g)]
+  .map(match=>match[0]).filter(code=>!/^(?:SIDE|RPM)/i.test(code));
+ const headings=texts.map(text=>usefulLines(text).slice(0,3)).filter(lines=>lines.length);
+ const primary=headings.flatMap(lines=>[lines.slice(0,2).join(' ').slice(0,120),lines[0]]);
+ const secondary=headings.flatMap(lines=>lines.slice(1));
+ return [...new Set([barcode,...identifiers.slice(0,2),...catalog.slice(0,2),...primary,...secondary].filter(Boolean))].slice(0,8);
 }
 $('#scan').onclick=async()=>{
  if(smartScanBusy)return;
@@ -524,13 +550,13 @@ $('#scan').onclick=async()=>{
    if(!active()||!sameScanPhotos(photos,currentScanPhotos()))return;
    status.textContent='Identifierar skivan och letar efter originalomslaget …';
    try{
-    const code=validBarcode(query);
-    const catalog=/^[A-Z]{2,8}[- ]?\d{2,7}(?:[- ]?[A-Z0-9]{1,3})?$/.test(query);
-    const data=await archiveApi({mode:'search',...(catalog&&!code?{catno:query}:{q:code||query})});
+    const code=/^[\d -]+$/.test(query)?validBarcode(query):'';
+    const catalog=/^[A-Z]{1,8}[- ]?\d{2,7}(?:[- ]?[A-Z0-9]{1,3})?$/.test(query);
+    const data=await archiveApi({mode:'search',...(catalog&&!code?{catno:query}:{q:code||query,photo:code?'':'1'})});
     for(const item of data.results||[])matches.set(item.id,item);
    }catch{failed++}
    if(!active()||!sameScanPhotos(photos,currentScanPhotos()))return;
-   const ranked=rankPhotoMatches([...matches.values()],allText,barcode||terms.map(validBarcode).find(Boolean));
+   const ranked=rankPhotoMatches([...matches.values()],allText,barcode||terms.filter(value=>/^[\d -]+$/.test(value)).map(validBarcode).find(Boolean));
    const choice=await pickArchiveEdition(ranked,active);
    if(!active()||!sameScanPhotos(photos,currentScanPhotos()))return;
    if(choice){
