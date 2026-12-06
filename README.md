@@ -17,3 +17,9 @@ En responsiv, statisk webbapp för vinylsamlingar med en CSS 3D-hylla, svep, fra
 - Discogs pris är lägsta aktuella annonspris, inte median för historiska försäljningar. Egna uppskattningar kan anges manuellt.
 - Demoposterna är fiktiva och kan tas bort. Streckkodsläsning beror på webbläsarstöd; OCR laddas från extern CDN.
 - CSS 3D använder perspektiv och separata omslagsytor, inte en WebGL-motor.
+
+## Omslagstext med Google Cloud Vision
+
+Lägg till `GOOGLE_VISION_API_KEY` som en hemlig miljövariabel för Production i Vercel och publicera på nytt. Begränsa nyckeln till Cloud Vision API i Google Cloud. Skanningen skickar vid behov omslagsbilder via Vercels funktion till Google för textigenkänning. Om Cloud Vision saknas, ger fel eller inte hittar text försöker appen läsa omslaget lokalt med Tesseract.
+
+Produktionssidan och dess OCR-endpoint är publika. Sätt en lämplig användningskvot för Cloud Vision i Google Cloud innan nyckeln aktiveras för den publika sidan.
