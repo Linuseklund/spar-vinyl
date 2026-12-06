@@ -34,7 +34,7 @@ module.exports=async function(req,res){
   }
   if(mode!=='search')return res.status(400).json({error:'Ogiltig sökning.'});
   const q=clean(req.query.q),artist=clean(req.query.artist,100),title=clean(req.query.title,100),cat=clean(req.query.catno,70);
-  let query;
+  let query,exactPhotoQuery;
   if(/^\d{8,14}$/.test(q))query='barcode:'+q;
   else if(q)query=quote(q).replace(/[\r\n]/g,' ');
   else if(cat)query='catno:'+quote(cat)+(artist?' AND artist:'+quote(artist):'');
@@ -54,6 +54,7 @@ module.exports=async function(req,res){
      const right=quote(words.slice(index+1).join(' '));
      return '(artist:'+left+' AND release:'+right+') OR (artist:'+right+' AND release:'+left+')';
     });
+    if(words.length===2)exactPhotoQuery=exactPairs.join(' OR ');
     const exactBoost=exactPairs.length?' ('+exactPairs.join(' OR ')+')^18':'';
     query='+('+terms.join(' OR ')+') +(format:vinyl OR format:shellac OR format:acetate)'+exactBoost+
      ' (tag:electronic OR tag:techno OR tag:house OR tag:ambient OR tag:trance)^2';
@@ -61,9 +62,16 @@ module.exports=async function(req,res){
   }
   const url=new URL('https://musicbrainz.org/ws/2/release/');url.searchParams.set('query',query);url.searchParams.set('fmt','json');url.searchParams.set('limit','50');
   const request=async query=>{url.searchParams.set('query',query);const r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Musikdatabasen svarade inte. Försök igen.');return r.json()};
-  let d=await request(query);
-
   const isVinyl=x=>(x.media||[]).some(m=>/vinyl|shellac|acetate/i.test(m.format||''));
+  let d;
+  if(exactPhotoQuery){
+   d=await request(exactPhotoQuery);
+   if(!d.releases?.some(isVinyl)){
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    d=null;
+   }
+  }
+  if(!d)d=await request(query);
   const results=(d.releases||[]).filter(x=>UUID.test(x.id)).sort((a,b)=>Number(isVinyl(b))-Number(isVinyl(a))||Number(b.score||0)-Number(a.score||0)).slice(0,15).map(x=>({id:x.id,title:x.title||'',artist:(x['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join(''),year:(x.date||'').slice(0,4),country:x.country||'',barcode:x.barcode||'',label:(x['label-info']||[]).map(a=>a.label?.name).filter(Boolean).join(', '),catno:(x['label-info']||[]).map(a=>a['catalog-number']).filter(Boolean).join(', '),format:(x.media||[]).map(m=>m.format).filter(Boolean).join(', ')}));
   res.setHeader('Cache-Control','public, s-maxage=60, stale-while-revalidate=120');return res.status(200).json({results});
  }catch(e){return res.status(502).json({error:e.message==='Bildarkivet är tillfälligt otillgängligt.'?e.message:'Sökningen kunde inte slutföras just nu. Försök igen.'})}
