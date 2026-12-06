@@ -16,6 +16,22 @@ module.exports=async function(req,res){
    const list=side=>images.filter(i=>i[side]===true||(i.types||[]).includes(side==='front'?'Front':'Back')).slice(0,8).map(i=>({url:'https://coverartarchive.org/release/'+id+'/'+i.id+'-500.jpg',comment:clean(i.comment,100)}));
    res.setHeader('Cache-Control','public, s-maxage=300, stale-while-revalidate=600');return res.status(200).json({front:list('front'),back:list('back')});
   }
+  if(mode==='details'){
+   const id=clean(req.query.id,40);if(!UUID.test(id))return res.status(400).json({error:'Ogiltig utgåva.'});
+   const url=new URL('https://musicbrainz.org/ws/2/release/'+id);url.searchParams.set('fmt','json');url.searchParams.set('inc','artist-credits+labels+recordings+artist-rels+recording-level-rels+genres+release-groups');
+   const r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Utgåvans information kunde inte hämtas.');
+   const x=await r.json();const tracks=(x.media||[]).flatMap(m=>(m.tracks||[]).map(t=>({position:t.number||String(t.position||''),title:t.title||t.recording?.title||'',duration:t.length?Math.floor(t.length/60000)+':'+String(Math.floor(t.length/1000)%60).padStart(2,'0'):'',relations:t.recording?.relations||[]})));
+   const producer=[...new Set([...(x.relations||[]),...tracks.flatMap(t=>t.relations)].filter(a=>/produc/i.test(a.type||'')).map(a=>a.artist?.name).filter(Boolean))].join(', ');
+   const genre=[...new Set([...(x.genres||[]),...(x['release-group']?.genres||[])].map(g=>g.name).filter(Boolean))].join(', ');
+   return res.status(200).json({producer,genre,tracks:tracks.map(({relations,...t})=>t),year:(x.date||'').slice(0,4),country:x.country||'',label:(x['label-info']||[]).map(a=>a.label?.name).filter(Boolean).join(', '),catno:(x['label-info']||[]).map(a=>a['catalog-number']).filter(Boolean).join(', '),format:(x.media||[]).map(m=>m.format).filter(Boolean).join(', ')});
+  }
+  if(mode==='albums'){
+   const term=clean(req.query.q);if(!term)return res.status(400).json({error:'Ange artist och titel.'});
+   const url=new URL('https://itunes.apple.com/search');url.searchParams.set('term',term);url.searchParams.set('entity','album');url.searchParams.set('media','music');url.searchParams.set('country','SE');url.searchParams.set('limit','12');
+   const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Albumkällan är tillfälligt otillgänglig.');
+   const j=await r.json();const results=(j.results||[]).filter(x=>x.collectionId&&/^https:\/\/is\d+-ssl\.mzstatic\.com\//i.test(x.artworkUrl100||'')).map(x=>({id:String(x.collectionId),artist:x.artistName||'',title:x.collectionName||'',genre:x.primaryGenreName||'',year:(x.releaseDate||'').slice(0,4),front:x.artworkUrl100.replace(/100x100bb(?=\.)/,'600x600bb'),link:x.collectionViewUrl||''}));
+   return res.status(200).json({results});
+  }
   if(mode!=='search')return res.status(400).json({error:'Ogiltig sökning.'});
   const q=clean(req.query.q),artist=clean(req.query.artist,100),title=clean(req.query.title,100),cat=clean(req.query.catno,70);
   let query;
