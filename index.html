@@ -11,7 +11,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sy
 .value strong{display:block}.browse input:focus-visible{outline-offset:1px}
 
 /* SPÅR landscape listening-room mode */
-.land-controls,.land-menu,.land-close,.rack-letter{display:none}
+.land-controls,.land-menu,.land-close,.rack-letter,.spine-cat{display:none}
 @media (orientation:landscape) and (max-height:600px){
  html,body{background:#111!important;color:#fff;overflow:hidden;overscroll-behavior:none}
  .wrap{padding:0;max-width:none;height:100dvh}
@@ -25,7 +25,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sy
  .spine .vertical,.spine.selected .vertical,.spine .rightedge{width:var(--thickness);left:calc(var(--thickness)/-2);right:auto;max-height:none;justify-content:space-between;padding:calc(var(--cover)*.045) 0;color:#fff;font-size:clamp(7px,2.1dvh,15px);font-weight:650;letter-spacing:0;border-radius:0;background:linear-gradient(90deg,#ffffff22,#00000024),var(--record-color);box-shadow:none;writing-mode:vertical-rl;overflow:hidden}
  .spine .rightedge{left:auto;right:calc(var(--thickness)/-2)}
  .spine-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:0}
- .spine-cat{font-family:ui-monospace,monospace;font-size:.77em;font-weight:450;margin-top:8px;flex-shrink:0}
+ .spine-cat{display:block;font-family:ui-monospace,monospace;font-size:.77em;font-weight:450;margin-top:8px;flex-shrink:0}
  .rack-letter{display:block;position:absolute;top:calc(50% - var(--cover)*.5 - 1.65rem);left:53%;font-size:clamp(11px,3.3dvh,20px);font-weight:700;color:#f5f5f7;pointer-events:none;white-space:nowrap;z-index:150;max-width:90px;overflow:hidden;text-overflow:ellipsis}
  .land-controls{display:block;position:fixed;inset:0;z-index:300;pointer-events:none;color:#fff}
  .land-controls button,.land-close{pointer-events:auto;background:#ffffff13;color:white;border:1px solid #ffffff85;border-radius:50%;height:clamp(42px,11dvh,74px);width:clamp(42px,11dvh,74px);display:grid;place-items:center;padding:0;backdrop-filter:blur(16px);font-size:23px}
@@ -107,7 +107,7 @@ layoutRack=function(center){
  $('.land-count').textContent=(Math.round(center)+1)+' / '+rackList.length;
 };
 rack.onclick=function(e){if(!landMedia.matches){originalClick.call(rack,e);return}if(suppressClick)return;const b=e.target.closest('[data-id]');if(!b){landClosePanels();return}if(b.dataset.id!==selected){select(b.dataset.id);return}if(!landOpen){landOpen=true;side='front'}else side=side==='front'?'back':'front';layoutRack(rackCenter);renderDetail(records.find(r=>r.id===selected))};
-rack.addEventListener('pointerdown',()=>{if(landMedia.matches&&landOpen){landOpen=false;side='front';layoutRack(rackCenter)}},false);
+rack.addEventListener('pointermove',e=>{if(landMedia.matches&&landOpen&&drag&&Math.abs(e.clientX-drag.x)>=9){landOpen=false;side='front'}},true);
 $('.land-random').onclick=()=>{landClosePanels();if(rackList.length)select(rackList[Math.floor(Math.random()*rackList.length)].id)};
 $('.land-sort').onclick=()=>{const show=!document.body.classList.contains('land-menu-open');landClosePanels();document.body.classList.toggle('land-menu-open',show);$('.land-sort').setAttribute('aria-expanded',String(show));landSync()};
 $('.land-info').onclick=()=>{if(!selected)return;const show=!document.body.classList.contains('land-info-open');landClosePanels();document.body.classList.toggle('land-info-open',show);$('.land-info').setAttribute('aria-expanded',String(show))};
