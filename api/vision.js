@@ -16,7 +16,7 @@ module.exports = async function (req, res) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return res.status(400).json({error: 'Ogiltiga bilddata.'});
     }
-    const images = ['front', 'back']
+    const images = ['front', 'back', 'inner']
         .filter(side => Object.hasOwn(body, side))
         .map(side => [side, body[side]]);
     if (!images.length || images.some(([, image]) =>
@@ -44,7 +44,7 @@ module.exports = async function (req, res) {
         if (responses?.length !== images.length || responses.some(response => response.error)) {
             throw new Error('Vision response failed');
         }
-        const text = {front: '', back: ''};
+        const text = {front: '', back: '', inner: ''};
         images.forEach(([side], index) => {
             text[side] = responses[index].fullTextAnnotation?.text || '';
         });
