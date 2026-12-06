@@ -49,7 +49,14 @@ module.exports=async function(req,res){
      const token=word.length>=4&&/\p{L}/u.test(word)?word+'~1':quote(word);
      return '(artist:'+token+' OR release:'+token+')';
     });
-    query='+('+terms.join(' OR ')+') +(format:vinyl OR format:shellac OR format:acetate) (tag:electronic OR tag:techno OR tag:house OR tag:ambient OR tag:trance)^2';
+    const exactPairs=words.slice(0,5).slice(1).map((_,index)=>{
+     const left=quote(words.slice(0,index+1).join(' '));
+     const right=quote(words.slice(index+1).join(' '));
+     return '(artist:'+left+' AND release:'+right+') OR (artist:'+right+' AND release:'+left+')';
+    });
+    const exactBoost=exactPairs.length?' ('+exactPairs.join(' OR ')+')^18':'';
+    query='+('+terms.join(' OR ')+') +(format:vinyl OR format:shellac OR format:acetate)'+exactBoost+
+     ' (tag:electronic OR tag:techno OR tag:house OR tag:ambient OR tag:trance)^2';
    }
   }
   const url=new URL('https://musicbrainz.org/ws/2/release/');url.searchParams.set('query',query);url.searchParams.set('fmt','json');url.searchParams.set('limit','50');
