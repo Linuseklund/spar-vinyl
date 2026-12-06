@@ -49,7 +49,7 @@ module.exports=async function(req,res){
      const token=word.length>=4&&/\p{L}/u.test(word)?word+'~1':quote(word);
      return '(artist:'+token+' OR release:'+token+')';
     });
-    query='('+terms.join(' OR ')+') AND (format:vinyl OR format:shellac OR format:acetate)';
+    query='+('+terms.join(' OR ')+') +(format:vinyl OR format:shellac OR format:acetate) (tag:electronic OR tag:techno OR tag:house OR tag:ambient OR tag:trance)^2';
    }
   }
   const url=new URL('https://musicbrainz.org/ws/2/release/');url.searchParams.set('query',query);url.searchParams.set('fmt','json');url.searchParams.set('limit','50');
