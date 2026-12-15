@@ -61,7 +61,27 @@ module.exports=async function(req,res){
    }
   }
   const url=new URL('https://musicbrainz.org/ws/2/release/');url.searchParams.set('query',query);url.searchParams.set('fmt','json');url.searchParams.set('limit','50');
-  const request=async query=>{url.searchParams.set('query',query);const r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Musikdatabasen svarade inte. Försök igen.');return r.json()};
+  let retryAvailable=true;
+  const request=async query=>{
+   url.searchParams.set('query',query);
+   for(;;){
+    let response;
+    try{
+     response=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(8000)});
+     if(response.ok)return await response.json();
+    }catch(error){
+     console.warn('MusicBrainz lookup failed',error.cause?.code||error.name);
+    }
+    const status=response?.status;
+    if(status)console.warn('MusicBrainz response',status);
+    const retryAfter=response?.headers.get('retry-after');
+    const delay=retryAfter===null||retryAfter===undefined?1200:Number(retryAfter)*1000;
+    if(!retryAvailable||(status&&status<500&&status!==429)||!Number.isFinite(delay)||delay>3000)
+     throw Error('Musikdatabasen svarade inte. Försök igen.');
+    retryAvailable=false;
+    await new Promise(resolve=>setTimeout(resolve,Math.max(1200,delay)));
+   }
+  };
   const isVinyl=x=>(x.media||[]).some(m=>/vinyl|shellac|acetate/i.test(m.format||''));
   let d;
   if(exactPhotoQuery){
