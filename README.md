@@ -4,7 +4,7 @@ En responsiv, statisk webbapp för vinylsamlingar med en CSS 3D-hylla, svep, fra
 
 ## Publicera på Vercel
 
-1. Lägg `index.html`, `vercel.json`, mappen `api/` och denna README i roten på ett GitHub-repository.
+1. Lägg `index.html`, `rack.js`, `rack.css`, `manifest.webmanifest`, `vercel.json`, mapparna `api/` och `icons/` och denna README i roten på ett GitHub-repository.
 2. Importera repositoryt från Vercel → Add New → Project.
 3. Välj Framework Preset **Other**, Root Directory `./`, ingen byggkommando eller särskild output directory.
 4. Deploy. Ändringar på huvudgrenen distribueras därefter via Vercels GitHub-integration.
