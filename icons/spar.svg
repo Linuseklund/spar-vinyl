@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+ <defs>
+  <linearGradient id="blue" x2=".35" y2="1">
+   <stop stop-color="#4db7ff"/><stop offset="1" stop-color="#0054dd"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" x2="1" y1="0" y2="1">
+   <stop stop-color="#10121b"/><stop offset=".25" stop-color="#0b0c12"/>
+   <stop offset=".41" stop-color="#373d4d"/><stop offset=".5" stop-color="#11131b"/>
+   <stop offset=".65" stop-color="#272b38"/><stop offset=".8" stop-color="#090a10"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#blue)" d="M0 0H512V512H0Z"/>
+ <circle cx="256" cy="266" r="200" fill="#002571" opacity=".42"/>
+ <circle cx="256" cy="256" r="200" fill="url(#shine)" stroke="#080b15" stroke-width="4"/>
+ <g fill="none" stroke="#adbfdc" stroke-opacity=".23" stroke-width="2">
+  <circle cx="256" cy="256" r="188"/><circle cx="256" cy="256" r="177"/>
+  <circle cx="256" cy="256" r="162"/><circle cx="256" cy="256" r="148"/>
+  <circle cx="256" cy="256" r="141"/><circle cx="256" cy="256" r="123"/>
+ </g>
+ <path fill="none" stroke="#e1efff" stroke-width="5" stroke-linecap="round" opacity=".72" d="M83 205A180 180 0 0 1 199 85M429 307A180 180 0 0 1 313 427"/>
+ <circle cx="256" cy="256" r="100" fill="#fff9e9"/>
+ <path fill="#0866e6" fill-rule="evenodd" d="M190 323 238 228H274L322 323H288L280 304H232L224 323ZM244 279H268L256 249Z"/>
+ <circle cx="256" cy="199" r="17" stroke="#0866e6" stroke-width="12" fill="none"/>
+ <circle cx="256" cy="256" r="10" fill="#10121b"/>
+</svg>

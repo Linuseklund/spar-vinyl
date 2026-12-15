@@ -1,0 +1,15 @@
+{
+  "name": "SPÅR — Din vinylsamling",
+  "short_name": "SPÅR",
+  "lang": "sv",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#f4f4f7",
+  "background_color": "#f4f4f7",
+  "icons": [
+    {"src": "/icons/spar-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icons/spar-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
